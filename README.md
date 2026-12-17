@@ -14,7 +14,7 @@ lengths. No annotation downloads are needed at runtime.
 
 ## Extract two genes and check their coverage
 
-![NanoFetch previews EGFR and MET, writes two indexed BAMs and displays their coverage](https://raw.githubusercontent.com/AlexanderM-M/Nanofetch/v0.4.0/docs/demo.gif)
+![NanoFetch maps EGFR and MET on chromosome 7 and plots coverage for the two extracted BAMs](https://raw.githubusercontent.com/AlexanderM-M/Nanofetch/main/docs/demo.gif)
 
 ```console
 $ nanofetch demo.bam EGFR MET --index --report genes.html
