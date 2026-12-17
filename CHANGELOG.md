@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 - 2026-12-17
+
+- Add `--report genes.html` for offline gene coverage plots and per-gene statistics.
+- Share coverage calculations between HTML and TSV output.
+- Fix coverage at uneven SVG bin boundaries and simplify the plot header.
+- Add a reproducible two-gene demo with synthetic alignments.
+- Check the GitHub release tag, wheel version and CLI version before publishing.
+
 ## 0.3.1 - 2026-11-11
 
 - Refresh SVG plots with a gene-first heading, compact metrics, and a teal palette.

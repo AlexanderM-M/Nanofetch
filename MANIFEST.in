@@ -1,6 +1,8 @@
 include CHANGELOG.md
 include CONTRIBUTING.md
 include docs/example-coverage.svg
+include docs/demo.gif docs/example-report.html docs/example-report.png
+recursive-include examples *.py
 recursive-include docs *.md
 include LICENSE
 include README.md

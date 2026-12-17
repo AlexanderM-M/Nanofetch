@@ -1,10 +1,12 @@
+from __future__ import annotations
+
 import argparse
 import csv
 import os
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
-from typing import List, Sequence, Tuple
 
 import pysam
 
@@ -23,6 +25,7 @@ from .extract import (
 )
 from .panels import available_panels, load_panel, panel_descriptions
 from .plot import summarize_coverage, write_coverage_svg
+from .report import write_report
 from .summary import summarize_gene, write_summary
 
 
@@ -133,6 +136,10 @@ def parser() -> argparse.ArgumentParser:
         help="write a run manifest at this path (unavailable with --dry-run)",
     )
     outputs.add_argument(
+        "--report", type=Path, metavar="HTML",
+        help="write an offline gene coverage report (unavailable with --dry-run)",
+    )
+    outputs.add_argument(
         "--summary", type=Path, metavar="TSV",
         help="write gene-body coverage QC at this path (unavailable with --dry-run)",
     )
@@ -152,7 +159,7 @@ def parser() -> argparse.ArgumentParser:
     return result
 
 
-def requested_tokens(args: argparse.Namespace) -> List[str]:
+def requested_tokens(args: argparse.Namespace) -> list[str]:
     tokens = list(args.gene) + list(args.genes)
     for path in args.gene_file:
         if not path.is_file():
@@ -226,7 +233,7 @@ def write_manifest(
         raise
 
 
-def _input_paths(path: Path) -> Tuple[Path, ...]:
+def _input_paths(path: Path) -> tuple[Path, ...]:
     """Return an alignment and conventional paths for its indexes."""
     resolved = path.resolve()
     candidates = (path, resolved)
@@ -276,6 +283,8 @@ def _planned_mutations(args: argparse.Namespace, symbols: Sequence[str]):
         planned.append(("manifest", args.manifest))
     if args.summary:
         planned.append(("summary", args.summary))
+    if args.report:
+        planned.append(("report", args.report))
     if args.write_bed:
         planned.append(("BED", args.write_bed))
     return planned
@@ -310,7 +319,7 @@ def validate_write_plan(args: argparse.Namespace, symbols: Sequence[str]) -> Non
                 )
 
 
-def run(argv: Sequence[str] = None) -> int:
+def run(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     if args.list_panels:
         print_panels()
@@ -335,6 +344,10 @@ def run(argv: Sequence[str] = None) -> int:
         raise NanoFetchError("--manifest cannot be combined with --dry-run.")
     if args.summary and args.dry_run:
         raise NanoFetchError("--summary cannot be combined with --dry-run.")
+    if args.report and args.dry_run:
+        raise NanoFetchError("--report cannot be combined with --dry-run.")
+    if args.report and args.report.suffix.lower() not in {".html", ".htm"}:
+        raise NanoFetchError("--report output must use the .html or .htm extension.")
 
     tokens = requested_tokens(args)
     mode = "rc" if args.input.suffix.lower() == ".cram" else "rb"
@@ -435,7 +448,7 @@ def run(argv: Sequence[str] = None) -> int:
             write_bed(args.write_bed, regions_by_gene, force=args.force)
             print(f"Wrote {args.write_bed}")
 
-        if args.summary:
+        if args.summary or args.report:
             qc_summaries = [
                 summarize_gene(
                     source,
@@ -444,11 +457,16 @@ def run(argv: Sequence[str] = None) -> int:
                     header_contigs,
                     include_supplementary=args.include_supplementary,
                     include_secondary=args.include_secondary,
+                    plot_bins=240 if args.report else 0,
                 )
                 for symbol in symbols
             ]
-            write_summary(args.summary, qc_summaries, force=args.force)
-            print(f"Wrote {args.summary}")
+            if args.summary:
+                write_summary(args.summary, qc_summaries, force=args.force)
+                print(f"Wrote {args.summary}")
+            if args.report:
+                write_report(args.report, qc_summaries, ASSEMBLY_LABELS[assembly], force=args.force)
+                print(f"Wrote {args.report}")
 
     if args.manifest:
         write_manifest(args.manifest, assembly, args.input, results, force=args.force)

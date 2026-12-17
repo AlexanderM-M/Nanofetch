@@ -5,13 +5,12 @@ import math
 import os
 import tempfile
 import textwrap
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Sequence, Tuple
 
 import pysam
 
-from . import __version__
 from .assemblies import resolve_contig
 from .errors import NanoFetchError
 from .models import GeneInterval, Region
@@ -20,9 +19,9 @@ from .models import GeneInterval, Region
 @dataclass(frozen=True)
 class CoverageTrack:
     region: Region
-    primary: Tuple[float, ...]
-    supplementary: Tuple[float, ...]
-    secondary: Tuple[float, ...]
+    primary: tuple[float, ...]
+    supplementary: tuple[float, ...]
+    secondary: tuple[float, ...]
 
     @property
     def maximum(self) -> float:
@@ -41,8 +40,8 @@ class CoverageSummary:
     source: str
     assembly: str
     annotation: str
-    gene_regions: Tuple[Region, ...]
-    tracks: Tuple[CoverageTrack, ...]
+    gene_regions: tuple[Region, ...]
+    tracks: tuple[CoverageTrack, ...]
     primary_alignments: int
     supplementary_alignments: int
     secondary_alignments: int
@@ -69,7 +68,7 @@ class CoverageSummary:
         return max((track.maximum for track in self.tracks), default=0.0)
 
 
-def _bin_bounds(region: Region, count: int, index: int) -> Tuple[int, int]:
+def _bin_bounds(region: Region, count: int, index: int) -> tuple[int, int]:
     span = region.end - region.start
     return (
         region.start + index * span // count,
@@ -77,7 +76,7 @@ def _bin_bounds(region: Region, count: int, index: int) -> Tuple[int, int]:
     )
 
 
-def _add_block(values: List[int], region: Region, start: int, end: int) -> int:
+def _add_block(values: list[int], region: Region, start: int, end: int) -> int:
     """Add aligned bases from one block to bins and return the clipped total."""
     overlap_start = max(start, region.start)
     overlap_end = min(end, region.end)
@@ -85,8 +84,9 @@ def _add_block(values: List[int], region: Region, start: int, end: int) -> int:
         return 0
     count = len(values)
     span = region.end - region.start
-    first = min(count - 1, (overlap_start - region.start) * count // span)
-    last = min(count - 1, (overlap_end - 1 - region.start) * count // span)
+    # Invert the floor-rounded edges in _bin_bounds, even for uneven bins.
+    first = ((overlap_start - region.start + 1) * count - 1) // span
+    last = ((overlap_end - region.start) * count - 1) // span
     for index in range(first, last + 1):
         bin_start, bin_end = _bin_bounds(region, count, index)
         values[index] += max(0, min(overlap_end, bin_end) - max(overlap_start, bin_start))
@@ -226,23 +226,17 @@ def render_coverage_svg(summary: CoverageSummary) -> str:
         (line, 34, 'font-weight="700" letter-spacing="-1"')
         for line in textwrap.wrap(summary.symbol, width=28)
     ]
-    heading_lines += [
-        (line, 15, 'class="muted"')
-        for line in textwrap.wrap(
-            f"{summary.assembly} · {summary.annotation} · {summary.source}", width=68
-        )
-    ]
-    metrics_y = 90 + sum(42 if size == 34 else 24 for _, size, _ in heading_lines)
+    metrics_y = 30 + 42 * len(heading_lines)
     first_track_y = metrics_y + 148
-    height = first_track_y + len(summary.tracks) * track_step + 34
-    esc = lambda value: html.escape(str(value), quote=True)
+    height = first_track_y + len(summary.tracks) * track_step
+    esc = html.escape
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
-        'role="img" aria-labelledby="title description">',
+        (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        'role="img" aria-labelledby="title description">'),
         f'<title id="title">NanoFetch coverage for {esc(summary.symbol)}</title>',
-        f'<desc id="description">Binned aligned-base depth across the extracted '
-        f'region for {esc(summary.symbol)}.</desc>',
+        (f'<desc id="description">{esc(summary.annotation)}. '
+        f'Mean depth includes padding. The maximum is a bin average.</desc>'),
         '<style>',
         'text{font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;fill:#172b30}',
         '.muted{fill:#607479}.small{font-size:13px}.label{font-size:14px;font-weight:600}',
@@ -251,22 +245,21 @@ def render_coverage_svg(summary: CoverageSummary) -> str:
         '.gene{fill:#006e63}.gene-zone{fill:#e9f4f1}',
         '.metric{font-size:28px;font-weight:600;letter-spacing:-.7px}',
         '</style>',
-        '<defs><linearGradient id="coverage-fill" x1="0" y1="0" x2="0" y2="1">'
+        ('<defs><linearGradient id="coverage-fill" x1="0" y1="0" x2="0" y2="1">'
         '<stop offset="0%" stop-color="#008577" stop-opacity=".85"/>'
         '<stop offset="100%" stop-color="#008577" stop-opacity=".18"/>'
-        '</linearGradient></defs>',
+        '</linearGradient></defs>'),
         '<rect width="100%" height="100%" fill="#ffffff"/>',
-        f'<circle cx="{left + 4}" cy="40" r="4" class="primary"/>',
-        f'<text x="{left + 18}" y="44" font-size="12" font-weight="600" '
-        'letter-spacing="1.8">NANOFETCH / COVERAGE</text>',
+        (f'<text x="{left + plot_width}" y="50" text-anchor="end" '
+        f'class="muted" font-size="18">{esc(summary.assembly)}</text>'),
     ]
-    heading_y = 90
+    heading_y = 50
     for label, font_size, attributes in heading_lines:
         lines.append(
             f'<text x="{left}" y="{heading_y}" font-size="{font_size}" '
             f'{attributes}>{esc(label)}</text>'
         )
-        heading_y += 42 if font_size == 34 else 24
+        heading_y += 42
 
     metrics = (
         ("ALIGNMENTS", f"{summary.alignments:,}"),
@@ -276,19 +269,19 @@ def render_coverage_svg(summary: CoverageSummary) -> str:
     )
     lines.extend((
         '<g id="summary-metrics">',
-        f'<line x1="{left}" y1="{metrics_y}" x2="{left + plot_width}" '
-        f'y2="{metrics_y}" class="grid"/>',
+        (f'<line x1="{left}" y1="{metrics_y}" x2="{left + plot_width}" '
+        f'y2="{metrics_y}" class="grid"/>'),
     ))
     for index, (label, value) in enumerate(metrics):
         x = left + index * (plot_width / 4)
         lines.extend((
-            f'<text x="{x}" y="{metrics_y + 25}" class="muted" font-size="11" '
-            f'font-weight="600" letter-spacing=".8">{label}</text>',
+            (f'<text x="{x}" y="{metrics_y + 25}" class="muted" font-size="11" '
+            f'font-weight="600" letter-spacing=".8">{label}</text>'),
             f'<text x="{x}" y="{metrics_y + 61}" class="metric">{esc(value)}</text>',
         ))
     lines.extend((
-        f'<line x1="{left}" y1="{metrics_y + 82}" x2="{left + plot_width}" '
-        f'y2="{metrics_y + 82}" class="grid"/>',
+        (f'<line x1="{left}" y1="{metrics_y + 82}" x2="{left + plot_width}" '
+        f'y2="{metrics_y + 82}" class="grid"/>'),
         '</g>',
     ))
 
@@ -397,11 +390,6 @@ def render_coverage_svg(summary: CoverageSummary) -> str:
                     f'class="label">{esc(summary.symbol)}</text>'
                 )
 
-    lines.append(
-        f'<text x="{left}" y="{height - 24}" class="muted small">'
-        f'Mean depth includes padding · maximum is a bin average · '
-        f'generated by NanoFetch {esc(__version__)}</text>'
-    )
     lines.append('</svg>')
     return "\n".join(lines) + "\n"
 

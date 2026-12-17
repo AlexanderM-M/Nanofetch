@@ -3,6 +3,7 @@
 Extract gene regions from BAM and CRAM files, offline.
 
 [![Tests](https://github.com/AlexanderM-M/Nanofetch/actions/workflows/tests.yml/badge.svg)](https://github.com/AlexanderM-M/Nanofetch/actions/workflows/tests.yml)
+[![GitHub release](https://img.shields.io/github/v/release/AlexanderM-M/Nanofetch)](https://github.com/AlexanderM-M/Nanofetch/releases/latest)
 [![PyPI](https://img.shields.io/pypi/v/nanofetch)](https://pypi.org/project/nanofetch/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/AlexanderM-M/Nanofetch/blob/main/LICENSE)
 
@@ -10,6 +11,27 @@ NanoFetch turns gene symbols into genomic intervals and extracts overlapping
 alignments, with configurable padding. It bundles versioned annotations for
 **GRCh37, GRCh38, and T2T-CHM13v2.0** and detects the assembly from chromosome
 lengths. No annotation downloads are needed at runtime.
+
+## Extract two genes and check their coverage
+
+![NanoFetch previews EGFR and MET, writes two indexed BAMs and displays their coverage](https://raw.githubusercontent.com/AlexanderM-M/Nanofetch/v0.4.0/docs/demo.gif)
+
+```console
+$ nanofetch demo.bam EGFR MET --index --report genes.html
+Genome: GRCh38
+Annotation: GENCODE 50 (GRCh38.p14)
+Wrote EGFR.bam (600 alignments) + EGFR.bam.bai
+Wrote MET.bam (160 alignments) + MET.bam.bai
+Wrote genes.html
+```
+
+The [example report](https://raw.githubusercontent.com/AlexanderM-M/Nanofetch/v0.4.0/docs/example-report.html)
+uses synthetic alignments. Save it as HTML and open it offline. Each row shows
+coverage across the gene itself, excluding flanking sequence.
+
+To reproduce the demo from a checkout of this repository, run
+`python -m pip install .`, then `python examples/demo.py demo.bam` and the
+command above. The `--report` option requires NanoFetch 0.4.0 or later.
 
 ## Install
 
@@ -37,7 +59,7 @@ Preview the region and check output conflicts with `nanofetch tumor.bam EGFR --d
 
 | Default | Behavior |
 |---|---|
-| Region | Gene interval plus **1 Mb on each side**; use `--padding 0` for the gene alone |
+| Region | Gene interval plus **1 Mb on each side**. Use `--padding 0` for the gene alone. |
 | Records | Overlapping alignments; secondary and supplementary records excluded |
 | Output | One BAM per gene in the current directory |
 | Indexing | Opt in with `--index` |
@@ -68,7 +90,7 @@ BAM or reports, provide the full desired path, such as
 `--manifest results/tumor/regions.tsv`. Relative paths start in your current
 working directory. See [output locations](https://github.com/AlexanderM-M/Nanofetch/blob/main/docs/usage.md#where-outputs-go).
 
-## Coverage overview
+## Coverage across the extracted region
 
 Extract a gene and create a self-contained SVG plot:
 
@@ -77,10 +99,19 @@ nanofetch tumor.bam EGFR --output-dir results/egfr-qc --index \
   --plot results/egfr-qc/coverage.svg
 ```
 
-![Example NanoFetch coverage plot](https://raw.githubusercontent.com/AlexanderM-M/Nanofetch/main/docs/example-coverage.svg)
+![Example NanoFetch coverage plot](https://raw.githubusercontent.com/AlexanderM-M/Nanofetch/v0.4.0/docs/example-coverage.svg)
 
 The plot marks the gene body and shows the bin size. Mean depth includes the
-padded region; maximum depth is a bin average.
+padded region. Maximum depth is a bin average.
+
+## Choosing a tool
+
+| Tool | Starting point | Typical task |
+|---|---|---|
+| **NanoFetch** | Human gene symbols and an indexed BAM or CRAM | Extract a gene or panel and check gene coverage offline. |
+| [samtools view](https://www.htslib.org/doc/samtools-view.html) | Genomic coordinates or a BED file | Select alignments by region and filter by flags or mapping quality. |
+| [bedtools intersect](https://bedtools.readthedocs.io/en/latest/content/tools/intersect.html) | Alignments and genomic features | Find overlaps with custom intervals and control how much overlap is required. |
+| [mosdepth](https://github.com/brentp/mosdepth) | BAM or CRAM, optionally with BED intervals | Measure depth across a genome, windows or a set of targets. |
 
 ## Documentation and support
 

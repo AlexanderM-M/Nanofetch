@@ -3,9 +3,10 @@
 import csv
 import os
 import tempfile
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
-from typing import Mapping, Sequence, Tuple
 
 import pysam
 
@@ -17,7 +18,7 @@ from .models import GeneInterval, Region
 @dataclass(frozen=True)
 class GeneSummary:
     symbol: str
-    regions: Tuple[Region, ...]
+    regions: tuple[Region, ...]
     bases: int
     alignments: int
     aligned_bases: int
@@ -26,6 +27,7 @@ class GeneSummary:
     covered_30x: int
     mapping_quality_sum: int
     mapping_quality_count: int
+    depth_bins: tuple[tuple[float, ...], ...] = ()
 
     @property
     def mean_depth(self) -> float:
@@ -48,6 +50,7 @@ def summarize_gene(
     header_contigs: Mapping[str, int],
     include_supplementary: bool = False,
     include_secondary: bool = False,
+    plot_bins: int = 0,
 ) -> GeneSummary:
     """Calculate gene-body coverage using the extraction's record filters."""
     regions = padded_regions(intervals, header_contigs, 0)
@@ -74,8 +77,10 @@ def summarize_gene(
     covered_1x = 0
     covered_10x = 0
     covered_30x = 0
+    tracks = []
     for region in regions:
-        bases += region.end - region.start
+        span = region.end - region.start
+        bases += span
         coverage = source.count_coverage(
             region.contig,
             region.start,
@@ -83,11 +88,22 @@ def summarize_gene(
             quality_threshold=0,
             read_callback=selected,
         )
-        for depth in map(sum, zip(*coverage)):
-            aligned_bases += depth
-            covered_1x += depth >= 1
-            covered_10x += depth >= 10
-            covered_30x += depth >= 30
+        depths = map(sum, zip(*coverage))
+        count = min(span, plot_bins) if plot_bins else 1
+        bins = []
+        for i in range(count):
+            width = (i + 1) * span // count - i * span // count
+            total = 0
+            for depth in islice(depths, width):
+                total += depth
+                covered_1x += depth >= 1
+                covered_10x += depth >= 10
+                covered_30x += depth >= 30
+            aligned_bases += total
+            if plot_bins:
+                bins.append(total / width)
+        if plot_bins:
+            tracks.append(tuple(bins))
 
     return GeneSummary(
         symbol=symbol,
@@ -100,6 +116,7 @@ def summarize_gene(
         covered_30x=covered_30x,
         mapping_quality_sum=mapping_quality_sum,
         mapping_quality_count=mapping_quality_count,
+        depth_bins=tuple(tracks),
     )
 
 

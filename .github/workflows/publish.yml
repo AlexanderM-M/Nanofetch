@@ -26,10 +26,14 @@ jobs:
           python -m build
           python -m twine check dist/*
       - name: Smoke-test the built wheel
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           python -m pip install --force-reinstall --no-deps dist/nanofetch-*.whl
           python -m pip check
-          nanofetch --version
+          version=$(python -c 'from importlib.metadata import version; print(version("nanofetch"))')
+          test "$RELEASE_TAG" = "v$version"
+          test "$(nanofetch --version)" = "nanofetch $version"
           nanofetch --list-panels
           python -c "from nanofetch.annotations import resolve_gene; [resolve_gene('EGFR', assembly) for assembly in ('grch37', 'grch38', 't2t')]"
       - uses: actions/upload-artifact@v5

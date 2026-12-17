@@ -88,6 +88,23 @@ nanofetch tumor.bam --panel cns --combined cns.bam --summary coverage.tsv
 The summary reports alignment count, mean depth, mean mapping quality, and the
 percentage of gene bases covered at 1×, 10×, and 30×.
 
+## HTML coverage report
+
+```bash
+nanofetch tumor.bam EGFR MET --report genes.html --summary genes.tsv --index
+```
+
+Open `genes.html` in a browser. Select a gene to expand or collapse its plot.
+The report is self-contained and omits the input filename. It works with
+per-gene and combined BAM output.
+
+![Example report for two genes](example-report.png)
+
+The report and TSV use the same gene intervals and alignment filters. Padding
+affects the BAM, so its alignment count can exceed the gene count in the report.
+The plots show mean depth in up to 240 bins per region. Coverage percentages
+use individual bases. Each region has its own vertical scale.
+
 ## SVG coverage plot
 
 Create a self-contained coverage overview for one extracted gene:
@@ -97,7 +114,7 @@ nanofetch tumor.bam EGFR --plot EGFR.coverage.svg
 ```
 
 The plot shows mean aligned-base depth in fixed-width bins, the annotated gene
-body, requested extraction span, assembly and annotation provenance, and counts
+body, requested extraction span, assembly, and counts
 for primary, supplementary, and secondary alignments. It visualizes the output
 BAM, so `--include-supplementary` and `--include-secondary` are reflected in the
 plot. SVG generation has no dependency beyond NanoFetch itself.
@@ -117,7 +134,7 @@ Parent directories are created as needed for output files.
 | `--output-dir DIR` | Per-gene BAMs and their indexes inside `DIR` |
 | `--combined FILE.bam` | One union BAM at exactly the supplied path |
 | `--index` | A `.bai` beside each output BAM |
-| `--manifest`, `--summary`, `--write-bed`, `--plot` | Exactly the supplied file path |
+| `--manifest`, `--summary`, `--report`, `--write-bed`, `--plot` | Exactly the supplied file path |
 
 `--output-dir` does not relocate a combined BAM or any report. To keep a sample's
 outputs together, specify each path explicitly:
@@ -139,7 +156,7 @@ Existing outputs are protected; use `--force` only when replacement is intended.
 
 `--dry-run` prints resolved regions and planned BAM paths without extracting BAMs.
 It can be combined with `--write-bed`, which **does write a BED file**. It cannot
-be combined with `--manifest`, `--summary`, or `--plot`. It checks planned BAM
+be combined with `--manifest`, `--summary`, `--report`, or `--plot`. It checks planned BAM
 and index paths for conflicts; `--force` allows previewing existing outputs
 without replacing them.
 Displayed regions and TSV region strings use 1-based inclusive coordinates;
