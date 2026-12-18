@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use NanoFetch in your research, please cite this software."
+type: software
+title: NanoFetch
+authors:
+  - family-names: Miller-Michlits
+    given-names: Alexander
+    orcid: "https://orcid.org/0009-0001-9079-7548"
+    affiliation: "Medical University of Innsbruck"
+version: "0.4.0"
+date-released: 2026-12-17
+commit: "e30096849d3b0221fd5a2e50ed5bcbfaa93b9280"
+license: MIT
+repository-code: "https://github.com/AlexanderM-M/Nanofetch"
+url: "https://github.com/AlexanderM-M/Nanofetch"
+abstract: >-
+  NanoFetch extracts alignments for human genes or panels from indexed BAM and
+  CRAM files. It resolves gene symbols using bundled annotations for GRCh37,
+  GRCh38 and T2T-CHM13 and reports coverage across each gene.
+keywords:
+  - bioinformatics
+  - gene extraction
+  - genome annotation
+  - BAM
+  - CRAM
